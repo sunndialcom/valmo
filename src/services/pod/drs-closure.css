@@ -1,0 +1,98 @@
+/* src/services/pod/drs-closure.css */
+@page {
+  size: 3in 4in;
+  margin: 10px;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    14px/1.5 Roboto,
+    Arial,
+    sans-serif;
+  background: white;
+}
+.label {
+  width: 100%;
+  max-width: 70.91mm;
+  break-inside: avoid;
+}
+.label:not(:last-child) {
+  break-after: page;
+}
+.label h1,
+.label h2,
+.label h3 {
+  margin: 0;
+  font-weight: 500;
+  color: rgb(0 0 0 / 85%);
+}
+.label h1 {
+  font-size: 16px;
+  line-height: 1.15;
+  padding-inline: 2mm;
+}
+.label h2 {
+  font-size: 12px;
+}
+.label h3 {
+  font-size: 10px;
+}
+.label b {
+  font-weight: 700;
+}
+.topline,
+.body,
+.ship-row {
+  display: flex;
+  align-items: flex-start;
+}
+.topline {
+  align-items: center;
+}
+.main,
+.symbol,
+.ship-to {
+  flex: none;
+}
+.main {
+  width: var(--label-body-width);
+}
+.details {
+  margin-top: 3.75mm;
+  padding-left: 2mm;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+.ship-to {
+  width: var(--label-destination-width);
+  margin-top: 2mm;
+}
+.ship-to h3:last-child {
+  white-space: pre-line;
+}
+.symbol {
+  width: var(--label-symbol-width);
+  height: var(--label-symbol-height);
+  background: white;
+}
+.symbol svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.code-horizontal {
+  padding: 3.75mm 3.75mm 0;
+}
+.code-vertical {
+  padding: 3.75mm;
+}
+.matrix {
+  padding: 2.5mm;
+  padding-right: var(--label-matrix-right-quiet, 2.5mm);
+}
+.matrix-rotated svg {
+  transform: rotate(90deg);
+}
