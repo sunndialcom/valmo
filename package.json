@@ -1,6 +1,6 @@
 {
   "name": "Valmo",
-  "version": "0.1.2",
+  "version": "0.1.4",
   "private": true,
   "type": "module",
   "description": "WXT extension for Valmo Console workflow improvements.",
@@ -13,8 +13,7 @@
     "lint": "eslint src tests",
     "format": "prettier --write src tests",
     "format:check": "prettier --check src tests",
-    "test": "vitest run",
-    "test:e2e": "pnpm run build && playwright test tests/e2e/valmo-live.spec.ts --headed"
+    "test": "vitest run"
   },
   "dependencies": {
     "bwip-js": "4.11.4",
