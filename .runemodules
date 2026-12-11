@@ -1,0 +1,3 @@
+[runemodule ".agents/rules/language-typescript"]
+	url = https://github.com/aurumorcom/.agents/tree/main/rules/language-typescript
+	path = .agents/rules/language-typescript
