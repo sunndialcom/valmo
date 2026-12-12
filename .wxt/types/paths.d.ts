@@ -5,9 +5,12 @@ declare module "wxt/browser" {
   export type PublicPath =
     | ""
     | "/"
-    | "/content-scripts/drs-closure.js"
-    | "/content-scripts/inventory.js"
-    | "/content-scripts/metabase.js"
+    | "/content-scripts/console.js"
+    | "/content-scripts/drs-picker-identity.js"
+    | "/icons/valmo-128.png"
+    | "/icons/valmo-16.png"
+    | "/icons/valmo-32.png"
+    | "/icons/valmo-48.png"
   type HtmlPublicPath = Extract<PublicPath, `${string}.html`>
   export interface WxtRuntime {
     getURL(path: PublicPath): string;

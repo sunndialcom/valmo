@@ -158,6 +158,11 @@ vite.config.ts.timestamp-*
 
 Playwright
 .playwright
+.local-e2e/
+.local-e2e/
+
+automatiq_sessions
+.local-reverse-engineering/
 
 # Rune
 .rune/*

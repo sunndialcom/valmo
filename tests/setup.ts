@@ -1,1 +1,6 @@
-// Test environment setup intentionally has no global imports.
+import { afterEach, vi } from 'vitest';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});

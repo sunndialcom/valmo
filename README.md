@@ -4,19 +4,19 @@ A private Chrome extension built with WXT and TypeScript that adds workflow help
 
 ## What it does
 
-- **DRS Closure — experimental batch RVP label printing:** adds an extension-owned Print Label action when DRS RVP mode is available. The intended workflow resolves the selected rider, enumerates that rider's eligible RVP shipments, fetches each waybill's print metadata, and opens one print surface without physical scans. The implementation is incomplete: the current independent renderer produces incorrect/overlapping label output, and the live Playwright setup currently fails during mode selection. Do not rely on it for operational printing until the fidelity handoff plan's gates pass.
+- **DRS Closure — native-rendered batch RVP label printing (experimental):** adds Print All RVP Labels beside Re-sync Data. It fetches the selected FE's full RVP consignment lists through Valmo's authenticated same-origin riders and closure APIs (not the paginated table), then uses Valmo's scan input and native per-shipment Print Label action. The page-world bridge captures Valmo-rendered documents and requests one combined multi-page print dialog. Live capture, fidelity, and full-batch behavior still require controlled acceptance testing; do not use operationally until that passes.
 - **Inventory — waybill tracking:** enhances the Valmo Inventory AWB view with tracking details.
 - **Metabase — track waybill:** makes detected waybill values clickable and asks the Valmo Console tab to open tracking for that waybill.
 
-The extension runs only on `console.valmo.in` and `valmo-metabase.meeshogcp.in`. It relies on an authenticated Valmo browser session for protected API requests. It declares host permissions for those hosts and no additional Chrome permissions.
+The extension runs on `console.valmo.in` and `valmo-metabase.meeshogcp.in`. It relies on the authenticated Valmo browser session and declares host permissions for those hosts without additional Chrome permissions.
 
 ## Print-label status
 
-The DRS print action is under active fidelity work. Valmo's captured per-waybill `/print` endpoint returns JSON metadata, while Valmo's application renders the label in a client-side React component. The extension currently has an independent renderer and a first-party bundle-derived layout, but it is **not yet verified as pixel-identical**. Recent live print previews showed barcode/text overlap and incorrect barcode geometry. Do not treat print output as production-ready until the native DRS Ecom golden capture, barcode checks, structural checks, visual-diff gate, and full-batch live test in [`../plans/valmo-rvp-label-fidelity-plan.md`](../plans/valmo-rvp-label-fidelity-plan.md) pass.
+The batch feature is experimental and not production-ready. It uses the Valmo riders endpoint and selected FE closure endpoint to enumerate the full RVP set, validating the response at runtime. Scans and label rendering are still performed through Valmo's page UI; API calls are used only for rider and shipment enumeration. The selected FE is read from the scoped native picker and must resolve to exactly one rider directory entry. Bridge readiness is retried independently from RVP mode setup. It fails closed when API data, scan acceptance, native label capture, or print handoff cannot be verified. A failure after accepted scans leaves those scans in Valmo; there is no rollback, and a partial batch must never be printed.
 
-The supplied large-heading `RVP / AWB / Order ID / Return Code / Packet ID` example is the legacy label variant. The captured DRS route uses the Ecom variant; they must not be substituted for one another.
+The acceptance target is one print dialog containing exactly one Valmo-rendered label page per shipment, in batch order, with no missing or duplicate labels. Valmo does not group individual print actions into one job; the extension captures each native-rendered print document and composes those documents into one multi-page job. It must never recreate label content or request label data from the print endpoint. Validate capture timing, styles/resources, page count, and ordering in a controlled live run.
 
-The live E2E uses a real authenticated browser profile. Its current run fails during scan-mode selection, before the extension print action; it does not currently prove label output or print-dialog behavior. A setup failure does not establish renderer fidelity. The acceptance target is to automate rider and mode selection, click the extension action without physical scans, verify every expected DRS Ecom label, and observe exactly one native print invocation.
+Batch errors currently appear in an accessible inline status beside the extension button. The requested Valmo-native toast integration is not implemented; the extension does not inject a fake toast or call private React internals. Failure statuses preserve the underlying reason and disclose when scans were already accepted.
 
 ## Requirements
 
@@ -55,36 +55,19 @@ pnpm run format:check
 pnpm run build
 ```
 
-The unit and integration tests are offline and use Vitest. They do not prove visual identity with Valmo's native label renderer.
+The unit tests are offline and use Vitest. They do not prove that the live Valmo closure API, scan workflow, print-frame capture, or combined document behaves correctly. Verify page count and shipment order in a controlled live acceptance test.
 
-## Live DRS E2E
+## Live validation
 
-The live Playwright test builds the extension and launches headed Chromium with a persistent profile. Set the rider override if needed; otherwise the target rider defaults to Deepak Kumar.
+The obsolete live Playwright test was removed. Start controlled manual validation by checking scanner detection without entering a shipment code. Batch printing requires one visible, editable scanner beside the selected RVP mode. On a hardware-only scanner, use Valmo's native scanner and each packet's **Print Label** action; the extension does not interact with the hidden scanner input.
 
-Windows Command Prompt:
-
-```bat
-set VALMO_E2E_RIDER=Deepak Kumar&& pnpm run test:e2e
-```
-
-PowerShell:
-
-```powershell
-$env:VALMO_E2E_RIDER = 'Deepak Kumar'
-pnpm run test:e2e
-```
-
-Complete authentication in the opened browser if prompted. The test should automate rider and mode selection, then exercise the extension batch action. It should not require physical shipment scans. For headed acceptance, inspect and cancel the native print dialog rather than saving/printing live labels unintentionally.
+The extension submits packet identifiers only. Confirmed packet counts refer to observed native packet cards, not inbound waybill scans. Label fidelity, order, and combined print preview still require separate manual verification.
 
 ## Architecture
 
-- `src/entrypoints/` defines WXT content scripts and route activation.
-- `src/core/services/` contains route-independent feature logic such as RVP classification and batch orchestration.
-- `src/core/repositories/` contains browser/API adapters, including label retrieval and print-frame handling.
-- `src/core/models/` contains validated payload schemas and domain types.
-- `tests/unit/` and `tests/integration/` cover deterministic behavior; `tests/e2e/` contains authenticated live browser coverage.
-- [`../plans/valmo-rvp-label-fidelity-plan.md`](../plans/valmo-rvp-label-fidelity-plan.md) is the handoff and authoritative work plan for reaching a verified label renderer.
+- `src/entrypoints/` defines WXT entrypoints; `src/features/print-label/` contains the native batch-print vertical slice.
+- [`plans/rvp-native-batch-print-blueprint.md`](plans/rvp-native-batch-print-blueprint.md) documents the implementation decisions and acceptance gates.
 
 ## Data handling
 
-Label metadata includes shipment and address information. Keep it transient in memory for the active print operation. Do not add raw session dumps, auth tokens, real label JSON, personally identifying data, or unredacted print screenshots to source control, tests, logs, or diagnostics.
+Shipment and label data are sensitive. Keep API responses and rendered label documents transient in memory for the active print operation. Pino events must contain only stage, safe reason, counts, and status codes—never rider names, waybills, packet IDs, addresses, response bodies, cookies, or auth tokens. Do not add raw session dumps, real label JSON, or unredacted print screenshots to source control, tests, logs, or diagnostics.

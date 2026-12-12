@@ -5,9 +5,15 @@ export default defineConfig({
   outDir: '.output',
   manifest: {
     name: 'Valmo',
-    description: 'Valmo Console label printing and inventory tracking.',
-    version: '0.1.2',
+    description: 'Extends Valmo UX.',
+    version: '0.1.4',
+    icons: {
+      16: 'icons/valmo-16.png',
+      32: 'icons/valmo-32.png',
+      48: 'icons/valmo-48.png',
+      128: 'icons/valmo-128.png',
+    },
     host_permissions: ['https://console.valmo.in/*', 'https://valmo-metabase.meeshogcp.in/*'],
-    permissions: [],
+    permissions: ['scripting'],
   },
 });

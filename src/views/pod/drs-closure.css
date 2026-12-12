@@ -1,0 +1,59 @@
+/* src/views/pod/drs-closure.css */
+.valmo-rvp-print-frame {
+  position: fixed;
+  inset: 0 auto auto -10000px;
+  /* Leave room for scrollbars without changing label stock. */
+  width: 480px;
+  height: 480px;
+  border: 0;
+  pointer-events: none;
+}
+
+.valmo-rvp-print-toast {
+  position: fixed;
+  right: 27px;
+  bottom: 45px;
+  z-index: 2147483647;
+  box-sizing: border-box;
+  width: min(432px, calc(100vw - 40px));
+  min-height: 63px;
+  padding: 10px 34px 10px 9px;
+  border-radius: 2px;
+  background: #fa3e3e;
+  color: #fff;
+  font:
+    500 14px/22px Roboto,
+    Arial,
+    sans-serif;
+}
+
+.valmo-rvp-print-toast p {
+  margin: 0;
+}
+
+.valmo-rvp-print-toast button {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  width: 24px;
+  height: 24px;
+  font:
+    400 20px/1 Arial,
+    sans-serif;
+  cursor: pointer;
+}
+
+.valmo-rvp-print-toast button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+@media (max-width: 480px) {
+  .valmo-rvp-print-toast {
+    right: 20px;
+    bottom: 20px;
+  }
+}
