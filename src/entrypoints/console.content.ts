@@ -11,6 +11,7 @@ import {
   createRvpShipmentPrintLabelToast,
   rvpShipmentPrintLabel,
 } from '../views/pod/drs-closure';
+import { createExceptionsScanFocus } from '../views/inventory/exceptions';
 import '../views/pod/drs-closure.css';
 
 const logger = pino({ name: 'valmo-rvp-shipment-print-label' });
@@ -19,6 +20,10 @@ export default defineContentScript({
   matches: ['https://console.valmo.in/*'],
   runAt: 'document_idle',
   main(ctx) {
+    const scanFocus = createExceptionsScanFocus(document);
+    ctx.addEventListener(window, 'wxt:locationchange', scanFocus.refresh);
+    ctx.onInvalidated(scanFocus.dispose);
+
     const scheduler: RvpShipmentPrintLabelScheduler = {
       schedule(callback, delayMs) {
         const timer = window.setTimeout(callback, delayMs);

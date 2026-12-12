@@ -6,7 +6,6 @@ export default defineConfig({
   manifest: {
     name: 'Valmo',
     description: 'Extends Valmo UX.',
-    version: '0.1.4',
     icons: {
       16: 'icons/valmo-16.png',
       32: 'icons/valmo-32.png',
