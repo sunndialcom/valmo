@@ -156,11 +156,13 @@ vite.config.ts.timestamp-*
 .nx/workspace-data
 .nx/migrate-runs
 
+# Playwright
 Playwright
 .playwright
 .local-e2e/
 .local-e2e/
 
+# Automatiq
 automatiq_sessions
 .local-reverse-engineering/
 
