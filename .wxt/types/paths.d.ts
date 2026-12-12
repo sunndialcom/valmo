@@ -6,7 +6,7 @@ declare module "wxt/browser" {
     | ""
     | "/"
     | "/content-scripts/console.js"
-    | "/content-scripts/drs-picker-identity.js"
+    | "/content-scripts/drs-closure.js"
     | "/icons/valmo-128.png"
     | "/icons/valmo-16.png"
     | "/icons/valmo-32.png"

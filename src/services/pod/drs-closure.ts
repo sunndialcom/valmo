@@ -395,7 +395,7 @@ function renderField(title: string, value: string | undefined): string {
 function renderDestination(label: RvpShipmentPrintLabelInput, width: number): string {
   return `<div class="ship-to" style="width:${mm(width)}">
     <h3>Ship To:</h3><h2><b>${escapeText(label.sellerName)}</b></h2>
-    <h3><b>${escapeText(label.shipperAddress)}</b></h3>
+    <h3><b data-rvp-ship-to-address>${escapeText(label.shipperAddress)}</b></h3>
   </div>`;
 }
 

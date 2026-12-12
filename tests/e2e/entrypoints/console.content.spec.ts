@@ -344,6 +344,34 @@ test.describe('RvpShipmentPrintLabel Console entrypoint', () => {
     }
   });
 
+  test('clips only the overflowing address in a mixed batch', async () => {
+    const address = Array.from({ length: 45 }, (_, index) => `Line ${index + 1}`).join('\n');
+    const labels = [
+      { waybillNo: 'VLR083283925070', sellerName: 'First Seller', shipperAddress: 'Short address' },
+      { waybillNo: 'VLR083292429265', sellerName: 'Second Seller', shipperAddress: address },
+    ];
+    const { context, page } = await fixture(extension, false, undefined, labels);
+    try {
+      await page.getByRole('button', { name: 'Print Label' }).click();
+      const frame = page.frameLocator('.valmo-rvp-print-frame');
+      const addresses = frame.locator('[data-rvp-ship-to-address]');
+      await expect(addresses.first()).toHaveText('Short address');
+      await expect(addresses.last()).toHaveText(/^Line 1\s.*…$/s);
+      await expect(addresses.last()).not.toContainText('Line 45');
+      await expect(frame.locator('.label').last()).toContainText('Second Seller');
+      await expect(frame.locator('.label').last()).toContainText('VLR083292429265');
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      const html = await frame.locator('html').evaluate((element) => element.outerHTML);
+      const pdfPage = await context.newPage();
+      await pdfPage.setContent(`<!doctype html>${html}`);
+      const pdf = await pdfPage.pdf({ preferCSSPageSize: true });
+      // Chromium emits one Page dictionary per sheet in its Skia PDF output.
+      expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(labels.length);
+    } finally {
+      await context.close();
+    }
+  });
+
   test('prepares seven labels in one frame without shrinking the print stock', async () => {
     const labels = Array.from({ length: 7 }, (_, index) => ({
       waybillNo: `VLR08328392507${index}`,
