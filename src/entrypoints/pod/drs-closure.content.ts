@@ -1,4 +1,4 @@
-import { publishDrsPickerIdentity } from '../views/pod/drs-picker-identity';
+import { publishDrsPickerIdentity } from '../../views/pod/drs-closure';
 
 export default defineContentScript({
   matches: ['https://console.valmo.in/*'],
