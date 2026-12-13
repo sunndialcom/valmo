@@ -8,7 +8,7 @@ interface ExceptionsScanFocus {
   readonly dispose: () => void;
 }
 
-/** Restore the Console's own scanner focus only after a manually started scan. */
+/** Keep the scanner ready once the operator or the Scan Type control focuses it. */
 export function createExceptionsScanFocus(page: Document): ExceptionsScanFocus {
   const view = page.defaultView;
   if (!view) return { refresh: () => undefined, dispose: () => undefined };
@@ -24,16 +24,18 @@ export function createExceptionsScanFocus(page: Document): ExceptionsScanFocus {
   let route: AbortController | undefined;
   let scanner: HTMLInputElement | undefined;
   let pending: number | undefined;
+  let submittedBy: HTMLButtonElement | undefined;
   let disposed = false;
 
   const restore = (): void => {
     pending = undefined;
-    if (!scanner || !isExceptions() || page.hidden || !page.hasFocus() || !hasNeutralFocus())
-      return;
+    if (!scanner || !isExceptions() || page.hidden || !page.hasFocus()) return;
+    if (!hasNeutralFocus() && page.activeElement !== submittedBy) return;
     if ([...page.querySelectorAll(MODAL)].some((modal) => isVisible(modal, view))) return;
     const candidate = resolve();
     if (!candidate) return;
     scanner = candidate;
+    submittedBy = undefined;
     scanner.focus({ preventScroll: true });
   };
 
@@ -41,23 +43,21 @@ export function createExceptionsScanFocus(page: Document): ExceptionsScanFocus {
     if (scanner && pending === undefined) pending = view.setTimeout(restore, 0);
   };
   const observer = new view.MutationObserver(() => {
-    if (hasNeutralFocus()) schedule();
+    if (hasNeutralFocus() || page.activeElement === submittedBy) schedule();
   });
 
   const release = (): void => {
     scanner = undefined;
+    submittedBy = undefined;
     observer.disconnect();
     if (pending !== undefined) view.clearTimeout(pending);
     pending = undefined;
   };
 
-  const onKeydown = (event: KeyboardEvent): void => {
-    if (!isExceptions()) return;
-    if (event.key === 'Tab') release();
-    if (!isScanEnter(event) || event.target !== page.activeElement) return;
-    const candidate = resolve();
-    if (!candidate || event.target !== candidate || !candidate.value.trim()) return;
+  const arm = (candidate: HTMLInputElement): void => {
+    if (scanner === candidate) return;
     scanner = candidate;
+    submittedBy = undefined;
     observer.observe(page.documentElement, {
       subtree: true,
       childList: true,
@@ -76,15 +76,48 @@ export function createExceptionsScanFocus(page: Document): ExceptionsScanFocus {
         'style',
       ],
     });
-    // Native handlers can blur immediately and re-enable the same input in a later render.
+  };
+
+  const onKeydown = (event: KeyboardEvent): void => {
+    if (!isExceptions()) return;
+    if (event.key === 'Tab') release();
+    if (!isScanEnter(event) || event.target !== page.activeElement) return;
+    const candidate = resolve();
+    if (!candidate || event.target !== candidate || !candidate.value.trim()) return;
+    arm(candidate);
     schedule();
   };
 
+  const getScanButton = (target: EventTarget | null): HTMLButtonElement | undefined => {
+    if (!(target instanceof view.Element)) return undefined;
+    const button = target.closest('button');
+    if (button?.textContent?.trim() !== 'Scan' && button?.ariaLabel !== 'Scan') return undefined;
+    return button && scanner && button.parentElement?.contains(scanner) ? button : undefined;
+  };
+
   const onFocusin = (event: FocusEvent): void => {
-    if (!scanner || event.target === scanner || hasNeutralFocus()) return;
+    if (!isExceptions() || hasNeutralFocus()) return;
     const candidate = resolve();
-    if (candidate && event.target === candidate) scanner = candidate;
-    else if (!(event.target instanceof view.Element && event.target.closest(MODAL))) release();
+    // Scan Type selection calls the Console's own focus method on the same input.
+    if (candidate && event.target === candidate) arm(candidate);
+    else if (scanner && !getScanButton(event.target)) {
+      if (!(event.target instanceof view.Element && event.target.closest(MODAL))) release();
+    }
+  };
+
+  const onPointerdown = (event: PointerEvent): void => {
+    if (!isExceptions()) return;
+    const candidate = resolve();
+    if (candidate && event.target === candidate) arm(candidate);
+    else if (scanner && event.target !== scanner && !getScanButton(event.target)) release();
+  };
+
+  const onClick = (event: MouseEvent): void => {
+    if (!isExceptions() || !scanner?.value.trim()) return;
+    const button = getScanButton(event.target);
+    if (!button) return;
+    submittedBy = button;
+    schedule();
   };
 
   const attach = (signal: AbortSignal): void => {
@@ -98,13 +131,8 @@ export function createExceptionsScanFocus(page: Document): ExceptionsScanFocus {
       },
       capture,
     );
-    page.addEventListener(
-      'pointerdown',
-      (event) => {
-        if (scanner && event.target !== scanner && event.target !== resolve()) release();
-      },
-      capture,
-    );
+    page.addEventListener('pointerdown', onPointerdown, capture);
+    page.addEventListener('click', onClick, capture);
     page.addEventListener('visibilitychange', schedule, { signal });
     view.addEventListener('focus', schedule, { signal });
   };
