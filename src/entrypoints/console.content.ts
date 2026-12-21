@@ -12,6 +12,7 @@ import {
   rvpShipmentPrintLabel,
 } from '../views/pod/drs-closure';
 import { createExceptionsScanFocus } from '../views/inventory/exceptions';
+import { createWaybillHistoryOverlay } from '../views/tracking/waybill';
 import '../views/pod/drs-closure.css';
 
 const logger = pino({ name: 'valmo-rvp-shipment-print-label' });
@@ -52,5 +53,9 @@ export default defineContentScript({
     });
     ctx.addEventListener(window, 'wxt:locationchange', view.refresh);
     ctx.onInvalidated(view.dispose);
+
+    const waybillOverlay = createWaybillHistoryOverlay(document);
+    ctx.addEventListener(window, 'wxt:locationchange', waybillOverlay.refresh);
+    ctx.onInvalidated(waybillOverlay.dispose);
   },
 });
