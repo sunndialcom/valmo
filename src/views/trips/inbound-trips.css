@@ -1,0 +1,76 @@
+.valmo-inbound-dispatch-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.valmo-inbound-dispatch-button svg {
+  display: block;
+}
+
+.valmo-inbound-dispatch-button.is-busy {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.valmo-inbound-dispatch-button.is-busy svg {
+  animation: valmo-inbound-dispatch-spin 1s linear infinite;
+}
+
+@keyframes valmo-inbound-dispatch-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.valmo-inbound-dispatch-toast {
+  position: fixed;
+  right: 27px;
+  bottom: 45px;
+  z-index: 2147483647;
+  box-sizing: border-box;
+  width: min(432px, calc(100vw - 40px));
+  min-height: 63px;
+  padding: 10px 34px 10px 9px;
+  border-radius: 2px;
+  background: #fa3e3e;
+  color: #fff;
+  font:
+    500 14px/22px Roboto,
+    Arial,
+    sans-serif;
+}
+
+.valmo-inbound-dispatch-toast p {
+  margin: 0;
+}
+
+.valmo-inbound-dispatch-toast button {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  width: 24px;
+  height: 24px;
+  font:
+    400 20px/1 Arial,
+    sans-serif;
+  cursor: pointer;
+}
+
+.valmo-inbound-dispatch-toast button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+@media (max-width: 480px) {
+  .valmo-inbound-dispatch-toast {
+    right: 20px;
+    bottom: 20px;
+  }
+}
