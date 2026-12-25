@@ -45,6 +45,40 @@ pnpm zip
 
 For local installation, open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select `.output/chrome-mv3` after building.
 
+## OTA Distribution (`ExtensionInstallForcelist`) & Releases
+
+Releases are automated via [`.github/workflows/tag-release.yaml`](.github/workflows/tag-release.yaml) and [`.github/workflows/build.yaml`](.github/workflows/build.yaml):
+
+1. Pushing to `main` triggers `tag-release.yaml`, which runs `aurumorcom/.github`'s `tag-release.yaml`, bumps [`package.json`](package.json) and [`bumpversion.toml`](bumpversion.toml) via `bump-my-version`, updates [`CHANGELOG.md`](CHANGELOG.md), pushes the semver tag, and creates a GitHub Release.
+2. `build.yaml` runs `pnpm test`, `typecheck`, `lint`, `format:check`, and `wxt build` (embedding `manifest.update_url` in [`wxt.config.ts`](wxt.config.ts)), then packs `valmo-<version>.crx`, `valmo.crx`, and `update.xml` with `crx3` and attaches them to the GitHub Release.
+
+### Required GitHub Secrets
+
+- `CRX_PRIVATE_KEY`: RSA-2048 private key PEM used to sign every `.crx` release so the Chrome Extension ID remains constant across updates. Generate once locally:
+
+  ```sh
+  openssl genrsa -out valmo-crx.pem 2048
+  ```
+
+- `GEMINI_API_KEY`: Used by `tag-release.yaml` for automated semantic version and changelog generation.
+
+### Chrome Enterprise Policy (`ExtensionInstallForcelist`)
+
+Derive the 32-character Extension ID from your `update.xml` (`appid` attribute) or from the first `.crx` build, then configure Chrome's `ExtensionInstallForcelist` policy with:
+
+```text
+<EXTENSION_ID>;https://github.com/sunndialcom/valmo/releases/latest/download/update.xml
+```
+
+Windows Registry example (`.reg`):
+
+```reg
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Google\Chrome\ExtensionInstallForcelist]
+"1"="<EXTENSION_ID>;https://github.com/sunndialcom/valmo/releases/latest/download/update.xml"
+```
+
 ## Validation
 
 ```sh
