@@ -15,7 +15,7 @@ on:
         type: string
         default: ''
       upload_to_release:
-        description: 'Attach .crx and update.xml to the GitHub Release'
+        description: 'Attach .crx, .zip, and update.xml to the GitHub Release'
         required: false
         type: boolean
         default: false
@@ -92,6 +92,12 @@ jobs:
 
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
+      - name: Package ZIP archive
+        run: |
+          VERSION="${{ steps.version.outputs.version }}"
+          mkdir -p dist-ota
+          (cd .output/chrome-mv3 && zip -r "../../dist-ota/valmo-${VERSION}.zip" .)
+
       - name: Require CRX signing key for releases
         if: ${{ (inputs.upload_to_release == true || github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')) && env.HAS_CRX_KEY != 'true' }}
         env:
@@ -120,8 +126,6 @@ jobs:
             --xmlPath "dist-ota/update.xml" \
             --crxURL "$CODEBASE_URL" \
             .output/chrome-mv3
-
-          cp "dist-ota/valmo-${VERSION}.crx" "dist-ota/valmo.crx"
 
           node -e '
             const fs = require("node:fs");
@@ -155,6 +159,6 @@ jobs:
           VERSION="${{ steps.version.outputs.version }}"
           gh release upload "$VERSION" \
             "dist-ota/valmo-${VERSION}.crx" \
-            "dist-ota/valmo.crx" \
+            "dist-ota/valmo-${VERSION}.zip" \
             "dist-ota/update.xml" \
             --clobber
