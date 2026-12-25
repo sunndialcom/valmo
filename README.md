@@ -1,39 +1,36 @@
 # Valmo Browser Extension
 
-A private Chrome extension built with WXT and TypeScript that adds workflow helpers to Valmo Console and Valmo Metabase pages.
+A Chrome Manifest V3 extension built with [WXT](https://wxt.dev/) and TypeScript that streamlines daily warehouse and hub operations on Valmo Console (`console.valmo.in`) and embedded Valmo Metabase reports (`valmo-metabase.meeshogcp.in`).
 
-## What it does
+## Features
 
-- **DRS Closure — native-rendered batch RVP label printing (experimental):** adds Print All RVP Labels beside Re-sync Data. It fetches the selected FE's full RVP consignment lists through Valmo's authenticated same-origin riders and closure APIs (not the paginated table), then uses Valmo's scan input and native per-shipment Print Label action. The page-world bridge captures Valmo-rendered documents and requests one combined multi-page print dialog. Live capture, fidelity, and full-batch behavior still require controlled acceptance testing; do not use operationally until that passes.
-- **Inventory — waybill tracking:** enhances the Valmo Inventory AWB view with tracking details.
-- **Metabase — track waybill:** makes detected waybill values clickable and asks the Valmo Console tab to open tracking for that waybill.
+- **DRS Closure — Batch RVP Label Printing:** Adds a **Print All RVP Labels** action on DRS Closure. Fetches the selected field executive's full RVP consignment set via Valmo's authenticated same-origin riders and closure APIs, renders compliant Code-128 and DataMatrix labels with `bwip-js`, and opens a single combined multi-page print dialog.
+- **Inbound Trips — One-Click Dispatch:** Adds a dispatch workflow on Inbound Trips using Valmo's authenticated trip APIs, opening the resulting dispatch view cleanly while surfacing inline toast feedback on failure.
+- **Inventory Exceptions — Scanner Focus Management:** Keeps the barcode scanner input armed during exception scanning while yielding cleanly when the operator interacts with Scan Type controls or non-scan inputs.
+- **Metabase & Console — Clickable Waybill Tracking Bridge:** Enhances `VL...` waybill cells inside embedded Metabase Inventory and RTO tables (`valmo-metabase.meeshogcp.in/embed/question/*`) so clicking or pressing Enter opens Valmo Console's native waybill tracking modal without leaving the table or losing filters, sort order, pagination, or scroll position, and restores focus to the originating cell on close.
 
-The extension runs on `console.valmo.in` and `valmo-metabase.meeshogcp.in`. It relies on the authenticated Valmo browser session and declares host permissions for those hosts without additional Chrome permissions.
+## Permissions & Security Boundary
 
-## Print-label status
-
-The batch feature is experimental and not production-ready. It uses the Valmo riders endpoint and selected FE closure endpoint to enumerate the full RVP set, validating the response at runtime. Scans and label rendering are still performed through Valmo's page UI; API calls are used only for rider and shipment enumeration. The selected FE is read from the scoped native picker and must resolve to exactly one rider directory entry. Bridge readiness is retried independently from RVP mode setup. It fails closed when API data, scan acceptance, native label capture, or print handoff cannot be verified. A failure after accepted scans leaves those scans in Valmo; there is no rollback, and a partial batch must never be printed.
-
-The acceptance target is one print dialog containing exactly one Valmo-rendered label page per shipment, in batch order, with no missing or duplicate labels. Valmo does not group individual print actions into one job; the extension captures each native-rendered print document and composes those documents into one multi-page job. It must never recreate label content or request label data from the print endpoint. Validate capture timing, styles/resources, page count, and ordering in a controlled live run.
-
-Batch errors currently appear in an accessible inline status beside the extension button. The requested Valmo-native toast integration is not implemented; the extension does not inject a fake toast or call private React internals. Failure statuses preserve the underlying reason and disclose when scans were already accepted.
+- **Host permissions:** `https://console.valmo.in/*` and `https://valmo-metabase.meeshogcp.in/*` (declared in [`wxt.config.ts`](wxt.config.ts)).
+- **Extension permissions:** `scripting` only.
+- **Cross-origin isolation:** The Metabase content script never calls `console.valmo.in` APIs directly; it communicates with the parent Console frame via origin-verified `postMessage` events.
+- **Data handling:** Shipment, rider, and label payloads remain transient in memory for the active operation. Structured `pino` logs record only safe stage/reason metadata and never emit waybills, rider names, addresses, cookies, or auth tokens.
 
 ## Requirements
 
-- Node.js compatible with the installed WXT/Vite toolchain
-- pnpm
-- Chrome/Chromium for building and testing
-- An authenticated Valmo Console browser session for live E2E
+- Node.js 22+
+- `pnpm`
+- Chromium / Chrome for local loading and Playwright E2E tests
 
-## Install
+## Quick Start
 
-From this directory:
+Install dependencies:
 
 ```sh
 pnpm install
 ```
 
-## Develop and build
+Run in development mode or produce a production build:
 
 ```sh
 pnpm dev
@@ -41,43 +38,7 @@ pnpm build
 pnpm zip
 ```
 
-`pnpm dev` starts WXT development mode. `pnpm build` creates the unpacked Chrome extension under `.output/chrome-mv3`. `pnpm zip` packages the production extension.
-
-For local installation, open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select `.output/chrome-mv3` after building.
-
-## OTA Distribution (`ExtensionInstallForcelist`) & Releases
-
-Releases are automated via [`.github/workflows/tag-release.yaml`](.github/workflows/tag-release.yaml) and [`.github/workflows/build.yaml`](.github/workflows/build.yaml):
-
-1. Pushing to `main` triggers `tag-release.yaml`, which runs `aurumorcom/.github`'s `tag-release.yaml`, bumps [`package.json`](package.json) and [`bumpversion.toml`](bumpversion.toml) via `bump-my-version`, updates [`CHANGELOG.md`](CHANGELOG.md), pushes the semver tag, and creates a GitHub Release.
-2. `build.yaml` runs `pnpm test`, `typecheck`, `lint`, `format:check`, and `wxt build` (embedding `manifest.update_url` in [`wxt.config.ts`](wxt.config.ts)), then packs `valmo-<version>.crx`, `valmo.crx`, and `update.xml` with `crx3` and attaches them to the GitHub Release.
-
-### Required GitHub Secrets
-
-- `CRX_PRIVATE_KEY`: RSA-2048 private key PEM used to sign every `.crx` release so the Chrome Extension ID remains constant across updates. Generate once locally:
-
-  ```sh
-  openssl genrsa -out valmo-crx.pem 2048
-  ```
-
-- `GEMINI_API_KEY`: Used by `tag-release.yaml` for automated semantic version and changelog generation.
-
-### Chrome Enterprise Policy (`ExtensionInstallForcelist`)
-
-Derive the 32-character Extension ID from your `update.xml` (`appid` attribute) or from the first `.crx` build, then configure Chrome's `ExtensionInstallForcelist` policy with:
-
-```text
-<EXTENSION_ID>;https://github.com/sunndialcom/valmo/releases/latest/download/update.xml
-```
-
-Windows Registry example (`.reg`):
-
-```reg
-Windows Registry Editor Version 5.00
-
-[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Google\Chrome\ExtensionInstallForcelist]
-"1"="<EXTENSION_ID>;https://github.com/sunndialcom/valmo/releases/latest/download/update.xml"
-```
+`pnpm build` outputs the unpacked MV3 extension to `.output/chrome-mv3`. To load it locally, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and select `.output/chrome-mv3`.
 
 ## Validation
 
@@ -89,19 +50,62 @@ pnpm run format:check
 pnpm run build
 ```
 
-The unit tests are offline and use Vitest. They do not prove that the live Valmo closure API, scan workflow, print-frame capture, or combined document behaves correctly. Verify page count and shipment order in a controlled live acceptance test.
-
-## Live validation
-
-The obsolete live Playwright test was removed. Start controlled manual validation by checking scanner detection without entering a shipment code. Batch printing requires one visible, editable scanner beside the selected RVP mode. On a hardware-only scanner, use Valmo's native scanner and each packet's **Print Label** action; the extension does not interact with the hidden scanner input.
-
-The extension submits packet identifiers only. Confirmed packet counts refer to observed native packet cards, not inbound waybill scans. Label fidelity, order, and combined print preview still require separate manual verification.
+- **Unit tests (`pnpm test`):** Offline Vitest suite covering domain models, repository Zod schemas, label rendering services, and JSDOM views.
+- **E2E tests:** Playwright specs under `tests/e2e/entrypoints/` test extension content-script behavior in Chromium.
 
 ## Architecture
 
-- `src/entrypoints/` defines WXT entrypoints; `src/features/print-label/` contains the native batch-print vertical slice.
-- [`plans/rvp-native-batch-print-blueprint.md`](plans/rvp-native-batch-print-blueprint.md) documents the implementation decisions and acceptance gates.
+The codebase follows a vertical-sliced, dependency-inverted layout under `src/`:
 
-## Data handling
+```text
+src/
+├── entrypoints/    # WXT content-script entrypoints (console.content.ts, metabase.content.ts)
+├── models/         # Value objects, Zod boundary schemas, and discriminated Result types
+├── ports/          # Port interfaces for APIs, bridges, and schedulers
+├── repositories/   # Same-origin authenticated fetch adapters
+├── services/       # Pure business logic and label rendering
+└── views/          # DOM observers, event handlers, and scoped UI components
+```
 
-Shipment and label data are sensitive. Keep API responses and rendered label documents transient in memory for the active print operation. Pino events must contain only stage, safe reason, counts, and status codes—never rider names, waybills, packet IDs, addresses, response bodies, cookies, or auth tokens. Do not add raw session dumps, real label JSON, or unredacted print screenshots to source control, tests, logs, or diagnostics.
+Design blueprints live in `plans/`:
+
+- [`plans/clickable-waybill-tracking-blueprint.md`](plans/clickable-waybill-tracking-blueprint.md)
+- [`plans/exceptions-scan-focus-blueprint.md`](plans/exceptions-scan-focus-blueprint.md)
+- [`plans/tracking-print-label-blueprint.md`](plans/tracking-print-label-blueprint.md)
+- [`plans/ota-extension-install-forcelist-blueprint.md`](plans/ota-extension-install-forcelist-blueprint.md)
+
+## OTA Distribution & Automated Releases
+
+This repository distributes signed `.crx` packages and an Omaha v2.0 `update.xml` via public GitHub Releases so managed Chrome browsers stay up to date automatically through `ExtensionInstallForcelist`.
+
+### Release & Build Pipeline
+
+- **[`.github/workflows/tag-release.yaml`](.github/workflows/tag-release.yaml):** Runs on pushes to `main` (ignoring `chore: release` commits), invokes `aurumorcom/.github`'s `tag-release.yaml` to compute the next semantic version, updates [`package.json`](package.json) and [`bumpversion.toml`](bumpversion.toml) via `bump-my-version`, updates [`CHANGELOG.md`](CHANGELOG.md), pushes the tag, creates the GitHub Release, and chains `build.yaml`.
+- **[`.github/workflows/build.yaml`](.github/workflows/build.yaml):** Runs `pnpm test`, `typecheck`, `lint`, `format:check`, and `wxt build` (embedding `manifest.update_url` from [`wxt.config.ts`](wxt.config.ts)), packs `valmo-<version>.crx`, `valmo.crx`, and `update.xml` with `crx3`, verifies the `Cr24` v3 binary header and XML metadata, uploads workflow artifacts, and attaches the assets to the GitHub Release.
+
+### Repository Secrets
+
+| Secret | Purpose |
+| --- | --- |
+| `CRX_PRIVATE_KEY` | RSA-2048 PEM private key used to sign every `.crx` release so the Chrome Extension ID remains constant across updates. |
+| `GEMINI_API_KEY` | Used by `tag-release.yaml` for automated semantic version analysis and `CHANGELOG.md` generation. |
+
+### Chrome Enterprise Policy (`ExtensionInstallForcelist`)
+
+- **Extension ID:** `licadmalkgppeoldbphlfkpddcmjhjhc`
+- **Update Manifest URL:** `https://github.com/sunndialcom/valmo/releases/latest/download/update.xml`
+
+Configure Chrome's `ExtensionInstallForcelist` policy with:
+
+```text
+licadmalkgppeoldbphlfkpddcmjhjhc;https://github.com/sunndialcom/valmo/releases/latest/download/update.xml
+```
+
+Windows Registry example (`.reg`):
+
+```reg
+Windows Registry Editor Version 5.00
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Google\Chrome\ExtensionInstallForcelist]
+"1"="licadmalkgppeoldbphlfkpddcmjhjhc;https://github.com/sunndialcom/valmo/releases/latest/download/update.xml"
+```
