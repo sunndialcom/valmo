@@ -81,7 +81,7 @@ This repository distributes signed `.crx` packages and an Omaha v2.0 `update.xml
 ### Release & Build Pipeline
 
 - **[`.github/workflows/tag-release.yaml`](.github/workflows/tag-release.yaml):** Runs on pushes to `main` (ignoring `chore: release` commits), invokes `aurumorcom/.github`'s `tag-release.yaml` to compute the next semantic version, updates [`package.json`](package.json) and [`bumpversion.toml`](bumpversion.toml) via `bump-my-version`, updates [`CHANGELOG.md`](CHANGELOG.md), pushes the tag, creates the GitHub Release, and chains `build.yaml`.
-- **[`.github/workflows/build.yaml`](.github/workflows/build.yaml):** Runs `pnpm test`, `typecheck`, `lint`, `format:check`, and `wxt build` (embedding `manifest.update_url` from [`wxt.config.ts`](wxt.config.ts)), packs `valmo-<version>.crx`, `valmo.crx`, and `update.xml` with `crx3`, verifies the `Cr24` v3 binary header and XML metadata, uploads workflow artifacts, and attaches the assets to the GitHub Release.
+- **[`.github/workflows/build.yaml`](.github/workflows/build.yaml):** Runs `pnpm test`, `typecheck`, `lint`, `format:check`, and `wxt build` (embedding `manifest.update_url` from [`wxt.config.ts`](wxt.config.ts)), packages `valmo-<version>.zip`, packs `valmo-<version>.crx` and `update.xml` with `crx3`, verifies the `Cr24` v3 binary header and XML metadata, uploads workflow artifacts, and attaches the assets to the GitHub Release.
 
 ### Repository Secrets
 
