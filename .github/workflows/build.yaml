@@ -32,7 +32,7 @@ permissions:
 
 jobs:
   build:
-    name: build-and-package-ota
+    name: build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
