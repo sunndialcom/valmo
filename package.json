@@ -1,6 +1,6 @@
 {
   "name": "Valmo",
-  "version": "0.3.1",
+  "version": "0.4.2",
   "private": true,
   "type": "module",
   "description": "WXT extension for Valmo Console workflow improvements.",
