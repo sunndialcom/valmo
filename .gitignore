@@ -166,6 +166,9 @@ Playwright
 automatiq_sessions
 .local-reverse-engineering/
 
+# Agents
+plans/
+
 # Rune
 .rune/*
 !.rune/config
