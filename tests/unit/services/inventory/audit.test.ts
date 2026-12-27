@@ -14,7 +14,6 @@ function createImmediateScheduler(): AuditScheduler {
 
 function createFakeApi(overrides: Partial<AuditApi> = {}): AuditApi {
   return {
-    checkAudit: vi.fn(async () => ({ success: true as const, value: { auditOn: true } })),
     fetchRecordsPage: vi.fn(async () => ({
       success: true as const,
       value: { waybills: [], pageNo: 1, pageSize: 50, totalCount: 0 },

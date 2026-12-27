@@ -1,6 +1,5 @@
 // src/ports/inventory/audit.ts
 import type {
-  AuditCheckResult,
   AuditOutcome,
   AuditRecordsPage,
   AuditReportTarget,
@@ -14,10 +13,6 @@ export interface AuditScheduler {
 
 /** Network operations required by the automated inventory audit workflow. */
 export interface AuditApi {
-  readonly checkAudit: (
-    locationId: number,
-    signal: AbortSignal,
-  ) => Promise<AuditOutcome<AuditCheckResult>>;
   readonly fetchRecordsPage: (
     auditId: string,
     pageNo: number,

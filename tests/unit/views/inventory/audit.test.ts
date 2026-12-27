@@ -2,7 +2,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AuditRunState } from '../../../../src/models/inventory/audit';
 import type { AuditController, AuditStateListener } from '../../../../src/ports/inventory/audit';
-import { createInventoryAuditView } from '../../../../src/views/inventory/audit';
+import {
+  createInventoryAuditToast,
+  createInventoryAuditView,
+} from '../../../../src/views/inventory/audit';
 
 function createStubController(initial: AuditRunState = { status: 'idle' }) {
   let state: AuditRunState = initial;
@@ -64,12 +67,16 @@ describe('inventory audit view', () => {
     history.replaceState(null, '', '/');
   });
 
-  it('starts auto-audit once on form route and mutates Discard Audit to Submit Audit', () => {
+  it('scans silently without rendering a progress banner and mutates Discard Audit to Submit Audit', () => {
     history.replaceState(null, '', '/captain/inventory/form/audit/2428230');
     const stub = createStubController();
+    const notify = vi.fn();
+    const clearError = vi.fn();
     const view = createInventoryAuditView(document, {
       controller: stub.controller,
       resolveLocationId: () => 5926948,
+      notify,
+      clearError,
     });
 
     expect(stub.startForAudit).toHaveBeenCalledTimes(1);
@@ -81,6 +88,7 @@ describe('inventory audit view', () => {
     );
 
     stub.emit({ status: 'scanning', auditId: '2428230', total: 5, scanned: 2, failed: 0 });
+    expect(document.querySelector('.valmo-inventory-audit-toast')).toBeNull();
     expect(confirmBtn.textContent).toBe('Submit Audit');
     expect(confirmBtn.disabled).toBe(true);
     expect(confirmBtn.getAttribute('aria-busy')).toBe('true');
@@ -92,10 +100,11 @@ describe('inventory audit view', () => {
       scanned: 5,
       failedWaybills: [],
     });
+    expect(document.querySelector('.valmo-inventory-audit-toast')).toBeNull();
+    expect(notify).not.toHaveBeenCalled();
     expect(confirmBtn.textContent).toBe('Submit Audit');
     expect(confirmBtn.disabled).toBe(false);
     expect(confirmBtn.getAttribute('aria-busy')).toBeNull();
-    expect(document.querySelector('.valmo-audit-banner')?.textContent).toContain('0 missing');
 
     view.dispose();
   });
@@ -106,6 +115,8 @@ describe('inventory audit view', () => {
     const view = createInventoryAuditView(document, {
       controller: stub.controller,
       resolveLocationId: () => 5926948,
+      notify: vi.fn(),
+      clearError: vi.fn(),
     });
 
     const confirmBtn = mountCloseDialog(
@@ -120,26 +131,17 @@ describe('inventory audit view', () => {
     view.dispose();
   });
 
-  it('does not trigger a MutationObserver loop when rendering the banner', async () => {
-    history.replaceState(null, '', '/captain/inventory/form/audit/2428235');
-    const resolveLocationId = vi.fn(() => 5926948);
-    const stub = createStubController();
-    const view = createInventoryAuditView(document, {
-      controller: stub.controller,
-      resolveLocationId,
+  it('shows standard error toast only on failure and dismisses cleanly', () => {
+    const toast = createInventoryAuditToast(document, {
+      schedule: () => () => undefined,
     });
 
-    stub.emit({ status: 'fetching-waybills', auditId: '2428235' });
-    const firstParagraph = document.querySelector('.valmo-audit-banner p');
-    const callsAfterEmit = resolveLocationId.mock.calls.length;
+    toast.notify('network');
+    const el = document.querySelector('.valmo-inventory-audit-toast');
+    expect(el?.getAttribute('role')).toBe('alert');
+    expect(el?.textContent).toContain('A network error occurred');
 
-    await Promise.resolve();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    expect(resolveLocationId.mock.calls.length).toBe(callsAfterEmit);
-    expect(document.querySelector('.valmo-audit-banner p')).toBe(firstParagraph);
-
-    view.dispose();
+    toast.clear();
+    expect(document.querySelector('.valmo-inventory-audit-toast')).toBeNull();
   });
 });
