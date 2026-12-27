@@ -9,7 +9,6 @@ import {
 import type { AuditController } from '../../ports/inventory/audit';
 
 const BANNER_CLASS = 'valmo-audit-banner';
-const MODAL_NOTE_CLASS = 'valmo-audit-modal-note';
 const DISCARD_COPY_SUBSTRING = 'without scanning any shipments';
 const CLOSE_DIALOG_TITLE = 'confirm close audit';
 const START_DIALOG_TITLE = 'confirm start audit';
@@ -56,7 +55,9 @@ export function createInventoryAuditView(
   let currentState: AuditRunState = options.controller.getState();
   let bannerElement: HTMLElement | undefined;
   let bannerTextElement: HTMLParagraphElement | undefined;
+  let bannerCloseButton: HTMLButtonElement | undefined;
   let bannerRetryButton: HTMLButtonElement | undefined;
+  let dismissedStatusKey: string | undefined;
   let isDisposed = false;
   let isScheduled = false;
 
@@ -72,11 +73,13 @@ export function createInventoryAuditView(
     bannerElement?.remove();
     bannerElement = undefined;
     bannerTextElement = undefined;
+    bannerCloseButton = undefined;
     bannerRetryButton = undefined;
   };
 
   const renderBanner = (state: AuditRunState): void => {
     if (!activeAuditId || state.status === 'idle') {
+      dismissedStatusKey = undefined;
       removeBanner();
       return;
     }
@@ -87,21 +90,52 @@ export function createInventoryAuditView(
       return;
     }
 
-    if (!bannerElement || !bannerTextElement) {
+    const statusKey = `${state.status}:${view.message}`;
+    if (dismissedStatusKey === statusKey) {
+      removeBanner();
+      return;
+    }
+
+    if (!bannerElement || !bannerTextElement || !bannerCloseButton) {
       bannerElement = document.createElement('div');
       bannerElement.className = `${BANNER_CLASS} ${view.toneClass}`;
-      bannerElement.setAttribute('role', 'status');
-      bannerElement.setAttribute('aria-live', 'polite');
+      bannerElement.setAttribute(
+        'role',
+        state.status === 'error' ? 'alert' : 'status',
+      );
+      bannerElement.setAttribute(
+        'aria-live',
+        state.status === 'error' ? 'assertive' : 'polite',
+      );
 
       bannerTextElement = document.createElement('p');
       bannerTextElement.textContent = view.message;
-      bannerElement.append(bannerTextElement);
+
+      bannerCloseButton = document.createElement('button');
+      bannerCloseButton.type = 'button';
+      bannerCloseButton.className = 'valmo-audit-toast-close';
+      bannerCloseButton.setAttribute('aria-label', 'Dismiss notification');
+      bannerCloseButton.textContent = '×';
+      bannerCloseButton.addEventListener('click', () => {
+        dismissedStatusKey = statusKey;
+        removeBanner();
+      });
+
+      bannerElement.append(bannerTextElement, bannerCloseButton);
       document.body.append(bannerElement);
     }
 
     const nextClass = `${BANNER_CLASS} ${view.toneClass}`;
     if (bannerElement.className !== nextClass) {
       bannerElement.className = nextClass;
+    }
+    const nextRole = state.status === 'error' ? 'alert' : 'status';
+    if (bannerElement.getAttribute('role') !== nextRole) {
+      bannerElement.setAttribute('role', nextRole);
+    }
+    const nextLive = state.status === 'error' ? 'assertive' : 'polite';
+    if (bannerElement.getAttribute('aria-live') !== nextLive) {
+      bannerElement.setAttribute('aria-live', nextLive);
     }
     if (bannerTextElement.textContent !== view.message) {
       bannerTextElement.textContent = view.message;
@@ -112,7 +146,9 @@ export function createInventoryAuditView(
       if (!bannerRetryButton) {
         bannerRetryButton = document.createElement('button');
         bannerRetryButton.type = 'button';
+        bannerRetryButton.className = 'valmo-audit-toast-retry';
         bannerRetryButton.addEventListener('click', () => {
+          dismissedStatusKey = undefined;
           void options.controller.retryFailed();
         });
         bannerElement.append(bannerRetryButton);
@@ -218,9 +254,7 @@ export function createInventoryAuditView(
     if (bannerElement && (node === bannerElement || bannerElement.contains(node))) return true;
     return (
       node instanceof Element &&
-      (node.classList.contains(BANNER_CLASS) ||
-        node.classList.contains(MODAL_NOTE_CLASS) ||
-        node.closest(`.${BANNER_CLASS}, .${MODAL_NOTE_CLASS}`) !== null)
+      (node.classList.contains(BANNER_CLASS) || node.closest(`.${BANNER_CLASS}`) !== null)
     );
   };
 
@@ -352,7 +386,6 @@ function mutateCloseAuditDialog(
         discardParagraph.textContent = originalCopy;
       }
     }
-    dialog.querySelector(`.${MODAL_NOTE_CLASS}`)?.remove();
     return;
   }
 
@@ -379,38 +412,6 @@ function mutateCloseAuditDialog(
   } else if (primaryButton.hasAttribute('aria-busy')) {
     primaryButton.removeAttribute('aria-busy');
   }
-
-  updateModalNote(document, dialog, discardParagraph, state);
-}
-
-function updateModalNote(
-  document: Document,
-  dialog: HTMLElement,
-  anchor: HTMLElement | undefined,
-  state: AuditRunState,
-): void {
-  const descriptor = describeBanner(state);
-  let note = dialog.querySelector<HTMLParagraphElement>(`.${MODAL_NOTE_CLASS}`);
-  if (!descriptor) {
-    note?.remove();
-    return;
-  }
-
-  if (!note) {
-    note = document.createElement('p');
-    note.className = MODAL_NOTE_CLASS;
-    if (anchor) {
-      anchor.after(note);
-    } else {
-      dialog.append(note);
-    }
-  }
-
-  const isWarning =
-    state.status === 'error' || (state.status === 'ready' && state.failedWaybills.length > 0);
-  const nextClass = isWarning ? `${MODAL_NOTE_CLASS} is-warning` : MODAL_NOTE_CLASS;
-  if (note.className !== nextClass) note.className = nextClass;
-  if (note.textContent !== descriptor.message) note.textContent = descriptor.message;
 }
 
 function findPrimaryCloseButton(
@@ -425,11 +426,13 @@ function findPrimaryCloseButton(
 }
 
 function findDiscardCopyParagraph(dialog: HTMLElement): HTMLElement | undefined {
-  const candidates = [...dialog.querySelectorAll<HTMLElement>('p, div')];
+  const candidates = [...dialog.querySelectorAll<HTMLElement>('p, span, div')];
   return candidates.find((el) => {
-    if (el.children.length > 0) return false;
     const raw = (el.getAttribute(ORIGINAL_COPY_ATTR) ?? el.textContent ?? '').toLowerCase();
-    return raw.includes(DISCARD_COPY_SUBSTRING);
+    if (!raw.includes(DISCARD_COPY_SUBSTRING)) return false;
+    return ![...el.children].some((child) =>
+      (child.textContent ?? '').toLowerCase().includes(DISCARD_COPY_SUBSTRING),
+    );
   });
 }
 

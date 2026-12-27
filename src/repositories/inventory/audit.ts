@@ -11,6 +11,7 @@ import {
   auditFailure as fail,
   extractMetabaseEmbedToken,
   extractWaybillsFromMetabasePayload,
+  unwrapEmbedUrl,
   type AuditFailureCode,
   type AuditOutcome,
 } from '../../models/inventory/audit';
@@ -101,7 +102,7 @@ export function createAuditApi(options: AuditApiOptions): AuditApi {
         EmbedUrlGenericResponseSchema,
       );
       if (!reply.success) return reply;
-      return { success: true, value: reply.value.embedUrl };
+      return { success: true, value: unwrapEmbedUrl(reply.value) };
     },
 
     fetchCardWaybills: async (embedUrl, signal) => {

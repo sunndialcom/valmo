@@ -43,9 +43,21 @@ export const AuditRecordsResponseSchema = z.object({
   totalCount: z.number().int().nonnegative().optional().default(0),
 });
 
-export const EmbedUrlGenericResponseSchema = z.object({
-  embedUrl: z.string().url(),
-});
+export const EmbedUrlGenericResponseSchema = z.union([
+  z.object({
+    response: z.object({
+      embedUrl: z.string().url(),
+    }),
+  }),
+  z.object({
+    embedUrl: z.string().url(),
+  }),
+]);
+
+/** Extracts the embed URL string from either enveloped or flat embed-url-generic responses. */
+export function unwrapEmbedUrl(parsed: z.output<typeof EmbedUrlGenericResponseSchema>): string {
+  return 'response' in parsed ? parsed.response.embedUrl : parsed.embedUrl;
+}
 
 export const ScanWaybillResponseSchema = z
   .object({
