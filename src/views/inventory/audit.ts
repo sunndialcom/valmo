@@ -55,6 +55,8 @@ export function createInventoryAuditView(
   let pendingLocationId: number | undefined;
   let currentState: AuditRunState = options.controller.getState();
   let bannerElement: HTMLElement | undefined;
+  let bannerTextElement: HTMLParagraphElement | undefined;
+  let bannerRetryButton: HTMLButtonElement | undefined;
   let isDisposed = false;
   let isScheduled = false;
 
@@ -69,6 +71,8 @@ export function createInventoryAuditView(
   const removeBanner = (): void => {
     bannerElement?.remove();
     bannerElement = undefined;
+    bannerTextElement = undefined;
+    bannerRetryButton = undefined;
   };
 
   const renderBanner = (state: AuditRunState): void => {
@@ -83,29 +87,42 @@ export function createInventoryAuditView(
       return;
     }
 
-    if (!bannerElement) {
+    if (!bannerElement || !bannerTextElement) {
       bannerElement = document.createElement('div');
-      bannerElement.className = BANNER_CLASS;
+      bannerElement.className = `${BANNER_CLASS} ${view.toneClass}`;
       bannerElement.setAttribute('role', 'status');
       bannerElement.setAttribute('aria-live', 'polite');
+
+      bannerTextElement = document.createElement('p');
+      bannerTextElement.textContent = view.message;
+      bannerElement.append(bannerTextElement);
       document.body.append(bannerElement);
     }
 
-    bannerElement.className = `${BANNER_CLASS} ${view.toneClass}`;
-    bannerElement.textContent = '';
-
-    const text = document.createElement('p');
-    text.textContent = view.message;
-    bannerElement.append(text);
+    const nextClass = `${BANNER_CLASS} ${view.toneClass}`;
+    if (bannerElement.className !== nextClass) {
+      bannerElement.className = nextClass;
+    }
+    if (bannerTextElement.textContent !== view.message) {
+      bannerTextElement.textContent = view.message;
+    }
 
     if (view.showRetry) {
-      const retryButton = document.createElement('button');
-      retryButton.type = 'button';
-      retryButton.textContent = state.status === 'ready' ? 'Retry Failed' : 'Retry';
-      retryButton.addEventListener('click', () => {
-        void options.controller.retryFailed();
-      });
-      bannerElement.append(retryButton);
+      const nextLabel = state.status === 'ready' ? 'Retry Failed' : 'Retry';
+      if (!bannerRetryButton) {
+        bannerRetryButton = document.createElement('button');
+        bannerRetryButton.type = 'button';
+        bannerRetryButton.addEventListener('click', () => {
+          void options.controller.retryFailed();
+        });
+        bannerElement.append(bannerRetryButton);
+      }
+      if (bannerRetryButton.textContent !== nextLabel) {
+        bannerRetryButton.textContent = nextLabel;
+      }
+    } else if (bannerRetryButton) {
+      bannerRetryButton.remove();
+      bannerRetryButton = undefined;
     }
   };
 
@@ -197,7 +214,30 @@ export function createInventoryAuditView(
     }
   });
 
-  const observer = new MutationObserver(refresh);
+  const isOwnNode = (node: Node): boolean => {
+    if (bannerElement && (node === bannerElement || bannerElement.contains(node))) return true;
+    return (
+      node instanceof Element &&
+      (node.classList.contains(BANNER_CLASS) ||
+        node.classList.contains(MODAL_NOTE_CLASS) ||
+        node.closest(`.${BANNER_CLASS}, .${MODAL_NOTE_CLASS}`) !== null)
+    );
+  };
+
+  const handleMutations: MutationCallback = (records) => {
+    if (isDisposed) return;
+    const hasExternalChange = records.some((record) => {
+      if (!isOwnNode(record.target)) {
+        const addedExternal = [...record.addedNodes].some((node) => !isOwnNode(node));
+        const removedExternal = [...record.removedNodes].some((node) => !isOwnNode(node));
+        return addedExternal || removedExternal;
+      }
+      return false;
+    });
+    if (hasExternalChange) refresh();
+  };
+
+  const observer = new MutationObserver(handleMutations);
   observer.observe(document.body, {
     subtree: true,
     childList: true,
@@ -301,27 +341,42 @@ function mutateCloseAuditDialog(
   }
 
   if (!useSubmit) {
-    primaryButton.textContent = originalLabel;
-    primaryButton.disabled = false;
-    primaryButton.removeAttribute('aria-busy');
+    if (primaryButton.textContent !== originalLabel) {
+      primaryButton.textContent = originalLabel;
+    }
+    if (primaryButton.disabled) primaryButton.disabled = false;
+    if (primaryButton.hasAttribute('aria-busy')) primaryButton.removeAttribute('aria-busy');
     if (discardParagraph) {
-      discardParagraph.textContent = discardParagraph.getAttribute(ORIGINAL_COPY_ATTR) ?? '';
+      const originalCopy = discardParagraph.getAttribute(ORIGINAL_COPY_ATTR) ?? '';
+      if (discardParagraph.textContent !== originalCopy) {
+        discardParagraph.textContent = originalCopy;
+      }
     }
     dialog.querySelector(`.${MODAL_NOTE_CLASS}`)?.remove();
     return;
   }
 
-  primaryButton.textContent = SUBMIT_BUTTON_TEXT;
+  if (primaryButton.textContent !== SUBMIT_BUTTON_TEXT) {
+    primaryButton.textContent = SUBMIT_BUTTON_TEXT;
+  }
   if (discardParagraph) {
-    discardParagraph.textContent = 'Are you sure you want to submit this audit?';
+    const submitCopy = 'Are you sure you want to submit this audit?';
+    if (discardParagraph.textContent !== submitCopy) {
+      discardParagraph.textContent = submitCopy;
+    }
   }
 
   const isInFlight = state.status === 'fetching-waybills' || state.status === 'scanning';
   const hasError = state.status === 'error';
-  primaryButton.disabled = isInFlight || hasError;
+  const shouldDisable = isInFlight || hasError;
+  if (primaryButton.disabled !== shouldDisable) {
+    primaryButton.disabled = shouldDisable;
+  }
   if (isInFlight) {
-    primaryButton.setAttribute('aria-busy', 'true');
-  } else {
+    if (primaryButton.getAttribute('aria-busy') !== 'true') {
+      primaryButton.setAttribute('aria-busy', 'true');
+    }
+  } else if (primaryButton.hasAttribute('aria-busy')) {
     primaryButton.removeAttribute('aria-busy');
   }
 
@@ -353,8 +408,9 @@ function updateModalNote(
 
   const isWarning =
     state.status === 'error' || (state.status === 'ready' && state.failedWaybills.length > 0);
-  note.className = isWarning ? `${MODAL_NOTE_CLASS} is-warning` : MODAL_NOTE_CLASS;
-  note.textContent = descriptor.message;
+  const nextClass = isWarning ? `${MODAL_NOTE_CLASS} is-warning` : MODAL_NOTE_CLASS;
+  if (note.className !== nextClass) note.className = nextClass;
+  if (note.textContent !== descriptor.message) note.textContent = descriptor.message;
 }
 
 function findPrimaryCloseButton(

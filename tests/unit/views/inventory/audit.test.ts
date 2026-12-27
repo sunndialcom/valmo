@@ -119,4 +119,27 @@ describe('inventory audit view', () => {
 
     view.dispose();
   });
+
+  it('does not trigger a MutationObserver loop when rendering the banner', async () => {
+    history.replaceState(null, '', '/captain/inventory/form/audit/2428235');
+    const resolveLocationId = vi.fn(() => 5926948);
+    const stub = createStubController();
+    const view = createInventoryAuditView(document, {
+      controller: stub.controller,
+      resolveLocationId,
+    });
+
+    stub.emit({ status: 'fetching-waybills', auditId: '2428235' });
+    const firstParagraph = document.querySelector('.valmo-audit-banner p');
+    const callsAfterEmit = resolveLocationId.mock.calls.length;
+
+    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(resolveLocationId.mock.calls.length).toBe(callsAfterEmit);
+    expect(document.querySelector('.valmo-audit-banner p')).toBe(firstParagraph);
+
+    view.dispose();
+  });
 });
