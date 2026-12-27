@@ -1,6 +1,3 @@
 ## Features
 
-* **ZIP Archive Packaging in Build Workflow**
-  - Updated the build workflow to generate and package a ZIP archive alongside the standard CRX file.
-  - Replaced the generic symlink with a versioned ZIP file specifically structured for release uploads to GitHub.
-  - Commits: [63e1a4c](https://github.com/sunndialcom/valmo/commit/63e1a4ca), [3546a8e](https://github.com/sunndialcom/valmo/commit/3546a8e4)
+* **Inventory Audit Workflow (`dfdbc47`, `a71b8927`)**: Implemented zero-missed-scan orchestration for Valmo Console Inventory Audit routes, featuring automated waybill fetching, deduplication, retry logic, and audit state mutation modules.
