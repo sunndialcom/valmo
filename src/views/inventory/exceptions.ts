@@ -8,7 +8,7 @@ interface ExceptionsScanFocus {
   readonly dispose: () => void;
 }
 
-/** Keep the scanner ready once the operator or the Scan Type control focuses it. */
+/** Keep the scanner focused once clicked until the user clicks away or tabs out. */
 export function createExceptionsScanFocus(page: Document): ExceptionsScanFocus {
   const view = page.defaultView;
   if (!view) return { refresh: () => undefined, dispose: () => undefined };
@@ -80,11 +80,13 @@ export function createExceptionsScanFocus(page: Document): ExceptionsScanFocus {
 
   const onKeydown = (event: KeyboardEvent): void => {
     if (!isExceptions()) return;
-    if (event.key === 'Tab') release();
-    if (!isScanEnter(event) || event.target !== page.activeElement) return;
+    if (event.key === 'Tab') {
+      release();
+      return;
+    }
+    if (!scanner || !isScanEnter(event) || event.target !== page.activeElement) return;
     const candidate = resolve();
     if (!candidate || event.target !== candidate || !candidate.value.trim()) return;
-    arm(candidate);
     schedule();
   };
 
@@ -93,16 +95,6 @@ export function createExceptionsScanFocus(page: Document): ExceptionsScanFocus {
     const button = target.closest('button');
     if (button?.textContent?.trim() !== 'Scan' && button?.ariaLabel !== 'Scan') return undefined;
     return button && scanner && button.parentElement?.contains(scanner) ? button : undefined;
-  };
-
-  const onFocusin = (event: FocusEvent): void => {
-    if (!isExceptions() || hasNeutralFocus()) return;
-    const candidate = resolve();
-    // Scan Type selection calls the Console's own focus method on the same input.
-    if (candidate && event.target === candidate) arm(candidate);
-    else if (scanner && !getScanButton(event.target)) {
-      if (!(event.target instanceof view.Element && event.target.closest(MODAL))) release();
-    }
   };
 
   const onPointerdown = (event: PointerEvent): void => {
@@ -123,7 +115,6 @@ export function createExceptionsScanFocus(page: Document): ExceptionsScanFocus {
   const attach = (signal: AbortSignal): void => {
     const capture = { signal, capture: true, passive: true };
     page.addEventListener('keydown', onKeydown, capture);
-    page.addEventListener('focusin', onFocusin, capture);
     page.addEventListener(
       'focusout',
       (event) => {
@@ -151,8 +142,19 @@ export function createExceptionsScanFocus(page: Document): ExceptionsScanFocus {
       attach(route.signal);
     }
   };
+  let lastPath = view.location.pathname;
+  const routeObserver = new view.MutationObserver(() => {
+    const nextPath = view.location.pathname;
+    if (nextPath !== lastPath) {
+      lastPath = nextPath;
+      refresh();
+    }
+  });
+  if (page.body) routeObserver.observe(page.body, { subtree: true, childList: true });
+
   const dispose = (): void => {
     disposed = true;
+    routeObserver.disconnect();
     leave();
   };
 
