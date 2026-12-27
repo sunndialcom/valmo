@@ -18,12 +18,34 @@ import {
   inboundTripsDispatchView,
 } from '../views/trips/inbound-trips';
 import { createExceptionsScanFocus } from '../views/inventory/exceptions';
+import {
+  parseLocationIdFromAuditCode,
+  parseLocationIdFromCheckUrl,
+} from '../models/inventory/audit';
+import { createAuditApi } from '../repositories/inventory/audit';
+import { createAuditController } from '../services/inventory/audit';
+import { createInventoryAuditView } from '../views/inventory/audit';
 import { createWaybillHistoryOverlay } from '../views/tracking/waybill';
+import '../views/inventory/audit.css';
 import '../views/pod/drs-closure.css';
 import '../views/trips/inbound-trips.css';
 
 const logger = pino({ name: 'valmo-rvp-shipment-print-label' });
 const dispatchLogger = pino({ name: 'valmo-inbound-trips-dispatch' });
+const auditLogger = pino({ name: 'valmo-inventory-audit' });
+
+function resolveConsoleLocationId(): number | undefined {
+  const resources = performance.getEntriesByType('resource');
+  for (let index = resources.length - 1; index >= 0; index -= 1) {
+    const entry = resources[index];
+    if (!entry) continue;
+    const fromUrl = parseLocationIdFromCheckUrl(entry.name);
+    if (fromUrl !== undefined) return fromUrl;
+  }
+
+  const bodyText = document.body?.textContent ?? '';
+  return parseLocationIdFromAuditCode(bodyText);
+}
 
 export default defineContentScript({
   matches: ['https://console.valmo.in/*'],
@@ -65,6 +87,26 @@ export default defineContentScript({
     const waybillOverlay = createWaybillHistoryOverlay(document);
     ctx.addEventListener(window, 'wxt:locationchange', waybillOverlay.refresh);
     ctx.onInvalidated(waybillOverlay.dispose);
+
+    const auditApi = createAuditApi({
+      origin: location.origin,
+      fetch: window.fetch.bind(window),
+      scheduler,
+    });
+    const auditController = createAuditController({
+      api: auditApi,
+      scheduler,
+    });
+    const auditView = createInventoryAuditView(document, {
+      controller: auditController,
+      resolveLocationId: resolveConsoleLocationId,
+      notify(reason) {
+        if (reason === 'route-disposed') return;
+        auditLogger.warn({ reason }, 'Inventory auto-audit stopped: %s', reason);
+      },
+    });
+    ctx.addEventListener(window, 'wxt:locationchange', auditView.refresh);
+    ctx.onInvalidated(auditView.dispose);
 
     const dispatchApi = createInboundTripsDispatchApi({
       origin: location.origin,
