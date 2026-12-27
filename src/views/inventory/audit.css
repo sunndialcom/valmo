@@ -1,85 +1,48 @@
-/* src/views/inventory/audit.css */
-.valmo-audit-banner {
+.valmo-inventory-audit-toast {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 2147483646;
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  right: 27px;
+  bottom: 45px;
+  z-index: 2147483647;
   box-sizing: border-box;
-  max-width: min(440px, calc(100vw - 32px));
-  padding: 10px 14px;
-  border-radius: 6px;
-  background: #102a43;
-  color: #ffffff;
+  width: min(432px, calc(100vw - 40px));
+  min-height: 63px;
+  padding: 10px 34px 10px 9px;
+  border-radius: 2px;
+  background: #fa3e3e;
+  color: #fff;
   font:
-    500 13px/18px Roboto,
+    500 14px/22px Roboto,
     Arial,
     sans-serif;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24);
 }
 
-.valmo-audit-banner.is-ready {
-  background: #0e6f4f;
-}
-
-.valmo-audit-banner.is-empty {
-  background: #486581;
-}
-
-.valmo-audit-banner.is-warning {
-  background: #b45309;
-}
-
-.valmo-audit-banner.is-error {
-  background: #c53030;
-}
-
-.valmo-audit-banner p {
+.valmo-inventory-audit-toast p {
   margin: 0;
-  flex: 1 1 auto;
 }
 
-.valmo-audit-banner button {
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.14);
+.valmo-inventory-audit-toast button {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  border: 0;
+  background: transparent;
   color: inherit;
-  padding: 4px 10px;
+  width: 24px;
+  height: 24px;
   font:
-    500 12px/16px Roboto,
-    Arial,
+    400 20px/1 Arial,
     sans-serif;
   cursor: pointer;
-  white-space: nowrap;
 }
 
-.valmo-audit-banner button:hover {
-  background: rgba(255, 255, 255, 0.24);
-}
-
-.valmo-audit-banner button:focus-visible {
-  outline: 2px solid #ffffff;
-  outline-offset: 2px;
-}
-
-.valmo-audit-modal-note {
-  margin: 8px 0 0;
-  font-size: 13px;
-  line-height: 18px;
-  color: #334e68;
-}
-
-.valmo-audit-modal-note.is-warning {
-  color: #b45309;
+.valmo-inventory-audit-toast button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
 }
 
 @media (max-width: 480px) {
-  .valmo-audit-banner {
-    right: 16px;
-    left: 16px;
-    bottom: 16px;
-    max-width: none;
+  .valmo-inventory-audit-toast {
+    right: 20px;
+    bottom: 20px;
   }
 }

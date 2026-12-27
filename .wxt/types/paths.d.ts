@@ -5,6 +5,7 @@ declare module "wxt/browser" {
   export type PublicPath =
     | ""
     | "/"
+    | "/background.js"
     | "/content-scripts/console.js"
     | "/content-scripts/drs-closure.js"
     | "/content-scripts/metabase.js"

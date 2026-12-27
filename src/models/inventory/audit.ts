@@ -23,12 +23,6 @@ export const WaybillNoSchema = z.string().trim().min(1).max(64);
 export const AuditIdSchema = z.string().trim().regex(/^\d+$/);
 export const LocationIdSchema = z.number().int().positive();
 
-export const AuditCheckResponseSchema = z.object({
-  auditInProgressID: z.number().int().positive().nullable().optional(),
-  userName: z.string().nullable().optional(),
-  auditOn: z.boolean().optional().default(false),
-});
-
 export const AuditRecordsResponseSchema = z.object({
   scanList: z.array(
     z
@@ -43,9 +37,21 @@ export const AuditRecordsResponseSchema = z.object({
   totalCount: z.number().int().nonnegative().optional().default(0),
 });
 
-export const EmbedUrlGenericResponseSchema = z.object({
-  embedUrl: z.string().url(),
-});
+export const EmbedUrlGenericResponseSchema = z.union([
+  z.object({
+    response: z.object({
+      embedUrl: z.string().url(),
+    }),
+  }),
+  z.object({
+    embedUrl: z.string().url(),
+  }),
+]);
+
+/** Extracts the embed URL string from either enveloped or flat embed-url-generic responses. */
+export function unwrapEmbedUrl(parsed: z.output<typeof EmbedUrlGenericResponseSchema>): string {
+  return 'response' in parsed ? parsed.response.embedUrl : parsed.embedUrl;
+}
 
 export const ScanWaybillResponseSchema = z
   .object({
@@ -56,12 +62,6 @@ export const ScanWaybillResponseSchema = z
 export type AuditReportTarget = Readonly<{
   reportName: 'inventory-waybill' | 'rto-pending-rto-waybill';
   questionId: 1953 | 2008;
-}>;
-
-export type AuditCheckResult = Readonly<{
-  auditOn: boolean;
-  auditInProgressId?: string;
-  userName?: string;
 }>;
 
 export type AuditRecordsPage = Readonly<{

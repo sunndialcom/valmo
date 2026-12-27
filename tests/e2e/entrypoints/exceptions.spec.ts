@@ -47,48 +47,50 @@ const FIXTURE = `<!doctype html><html><body>
   </script>
 </body></html>`;
 
-for (const start of ['input click', 'Scan Type selection']) {
-  test(`retains focus from ${start}, before the first scan`, async () => {
-    const context = await chromium.launchPersistentContext('', {
-      channel: 'chromium',
-      headless: true,
-      args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`],
-    });
-    try {
-      await context.route(`${ORIGIN}/**`, (route) =>
-        route.fulfill({ contentType: 'text/html', body: FIXTURE }),
-      );
-      const page = context.pages()[0] ?? (await context.newPage());
-      await page.goto(`${ORIGIN}${EXCEPTIONS}`);
-      const scan = page.locator(SCANNER);
-      await expect(scan).not.toBeFocused();
-      if (start === 'input click') await scan.click();
-      else await page.getByLabel('Scan Type').selectOption('Wrong Facility');
-      await expect(page.locator('body')).toHaveAttribute('data-initial-blur', 'done');
-      await expect(scan).toBeFocused();
-      for (const value of ['VL00000001', 'VL00000002', 'VL00000003']) {
-        await page.keyboard.type(value);
-        if (value === 'VL00000001' && start === 'input click') {
-          await page.getByRole('button', { name: 'Scan', exact: true }).click();
-        } else {
-          await page.keyboard.press('Enter');
-        }
-        await expect(scan).toBeEnabled();
-        await expect(scan).toHaveValue('');
-        await expect(scan).toBeFocused();
-      }
-      await expect(page.locator('#scans')).toHaveText('VL00000001 VL00000002 VL00000003');
-      await expect(page.locator('[role="status"]')).toHaveText('Scan failed');
-
-      await page.keyboard.press('Tab');
-      await expect(page.getByRole('button', { name: 'Scan', exact: true })).toBeFocused();
-      await page.locator('#submit').evaluate((button) => button.blur());
-      await expect(scan).not.toBeFocused();
-      await page.keyboard.type('VL00000004');
-      await page.keyboard.press('Enter');
-      await expect(page.locator('#scans')).toHaveText('VL00000001 VL00000002 VL00000003');
-    } finally {
-      await context.close();
-    }
+test('arms only when clicked and disarms when clicking away', async () => {
+  const context = await chromium.launchPersistentContext('', {
+    channel: 'chromium',
+    headless: true,
+    args: [`--disable-extensions-except=${EXTENSION}`, `--load-extension=${EXTENSION}`],
   });
-}
+  try {
+    await context.route(`${ORIGIN}/**`, (route) =>
+      route.fulfill({ contentType: 'text/html', body: FIXTURE }),
+    );
+    const page = context.pages()[0] ?? (await context.newPage());
+    await page.goto(`${ORIGIN}${EXCEPTIONS}`);
+    const scan = page.locator(SCANNER);
+    await expect(scan).not.toBeFocused();
+
+    // Selecting Scan Type focuses the input programmatically, which must not arm autofocus.
+    await page.getByLabel('Scan Type').selectOption('Wrong Facility');
+    await expect(page.locator('body')).toHaveAttribute('data-initial-blur', 'done');
+    await expect(scan).not.toBeFocused();
+
+    // Clicking the scanner input arms autofocus and retains focus across scans.
+    await scan.click();
+    await expect(scan).toBeFocused();
+    for (const value of ['VL00000001', 'VL00000002', 'VL00000003']) {
+      await page.keyboard.type(value);
+      if (value === 'VL00000001') {
+        await page.getByRole('button', { name: 'Scan', exact: true }).click();
+      } else {
+        await page.keyboard.press('Enter');
+      }
+      await expect(scan).toBeEnabled();
+      await expect(scan).toHaveValue('');
+      await expect(scan).toBeFocused();
+    }
+    await expect(page.locator('#scans')).toHaveText('VL00000001 VL00000002 VL00000003');
+    await expect(page.locator('[role="status"]')).toHaveText('Scan failed');
+
+    // Clicking away disarms autofocus.
+    await page.getByPlaceholder('Search Waybill').click();
+    await expect(scan).not.toBeFocused();
+    await page.keyboard.type('VL00000004');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#scans')).toHaveText('VL00000001 VL00000002 VL00000003');
+  } finally {
+    await context.close();
+  }
+});

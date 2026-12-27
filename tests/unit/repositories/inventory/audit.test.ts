@@ -9,13 +9,16 @@ function createNoopScheduler() {
 }
 
 describe('inventory audit repository', () => {
-  it('requests embed URL and fetches Metabase card waybills', async () => {
+  it('requests enveloped embed URL and fetches Metabase card waybills', async () => {
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
-            embedUrl: 'https://valmo-metabase.meeshogcp.in/embed/question/tok-123#titled=true',
+            response: {
+              embedUrl: 'https://valmo-metabase.meeshogcp.in/embed/question/tok-123#titled=true',
+            },
+            status: { code: 200, message: 'SUCCESS' },
           }),
           { status: 200 },
         ),

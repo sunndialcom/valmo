@@ -3,7 +3,6 @@ import type { z } from 'zod';
 import {
   AUDIT_RECORDS_PAGE_SIZE,
   AUDIT_REQUEST_TIMEOUT_MS,
-  AuditCheckResponseSchema,
   AuditRecordsResponseSchema,
   EmbedUrlGenericResponseSchema,
   METABASE_ORIGIN,
@@ -11,6 +10,7 @@ import {
   auditFailure as fail,
   extractMetabaseEmbedToken,
   extractWaybillsFromMetabasePayload,
+  unwrapEmbedUrl,
   type AuditFailureCode,
   type AuditOutcome,
 } from '../../models/inventory/audit';
@@ -24,6 +24,10 @@ export interface AuditApiOptions {
   readonly metabaseOrigin?: string;
   readonly fetch: typeof fetch;
   readonly scheduler: AuditScheduler;
+  readonly fetchMetabaseCard?: (
+    token: string,
+    signal: AbortSignal,
+  ) => Promise<AuditOutcome<readonly string[]>>;
 }
 
 /** Creates fetch adapters for Valmo Console audit and Metabase embed card endpoints. */
@@ -31,27 +35,6 @@ export function createAuditApi(options: AuditApiOptions): AuditApi {
   const metabaseOrigin = options.metabaseOrigin ?? METABASE_ORIGIN;
 
   return {
-    checkAudit: async (locationId, signal) => {
-      const reply = await requestConsoleJson(
-        options,
-        'GET',
-        `/hub/audit/check/${encodeURIComponent(String(locationId))}`,
-        undefined,
-        signal,
-        AuditCheckResponseSchema,
-      );
-      if (!reply.success) return reply;
-      const inProgress = reply.value.auditInProgressID;
-      return {
-        success: true,
-        value: {
-          auditOn: reply.value.auditOn,
-          ...(typeof inProgress === 'number' ? { auditInProgressId: String(inProgress) } : {}),
-          ...(typeof reply.value.userName === 'string' ? { userName: reply.value.userName } : {}),
-        },
-      };
-    },
-
     fetchRecordsPage: async (auditId, pageNo, totalCount, signal) => {
       const query = new URLSearchParams({
         pageNo: String(pageNo),
@@ -101,12 +84,15 @@ export function createAuditApi(options: AuditApiOptions): AuditApi {
         EmbedUrlGenericResponseSchema,
       );
       if (!reply.success) return reply;
-      return { success: true, value: reply.value.embedUrl };
+      return { success: true, value: unwrapEmbedUrl(reply.value) };
     },
 
     fetchCardWaybills: async (embedUrl, signal) => {
       const token = extractMetabaseEmbedToken(embedUrl);
       if (!token) return fail('invalid-response');
+      if (options.fetchMetabaseCard) {
+        return options.fetchMetabaseCard(token, signal);
+      }
       const targetUrl = new URL(
         `/api/embed/card/${encodeURIComponent(token)}/query/json`,
         metabaseOrigin,

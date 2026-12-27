@@ -19,12 +19,14 @@ import {
 } from '../views/trips/inbound-trips';
 import { createExceptionsScanFocus } from '../views/inventory/exceptions';
 import {
+  auditFailure,
   parseLocationIdFromAuditCode,
   parseLocationIdFromCheckUrl,
+  type AuditOutcome,
 } from '../models/inventory/audit';
 import { createAuditApi } from '../repositories/inventory/audit';
 import { createAuditController } from '../services/inventory/audit';
-import { createInventoryAuditView } from '../views/inventory/audit';
+import { createInventoryAuditToast, createInventoryAuditView } from '../views/inventory/audit';
 import { createWaybillHistoryOverlay } from '../views/tracking/waybill';
 import '../views/inventory/audit.css';
 import '../views/pod/drs-closure.css';
@@ -33,6 +35,34 @@ import '../views/trips/inbound-trips.css';
 const logger = pino({ name: 'valmo-rvp-shipment-print-label' });
 const dispatchLogger = pino({ name: 'valmo-inbound-trips-dispatch' });
 const auditLogger = pino({ name: 'valmo-inventory-audit' });
+
+function fetchMetabaseCardViaBackground(
+  token: string,
+  signal: AbortSignal,
+): Promise<AuditOutcome<readonly string[]>> {
+  if (signal.aborted) return Promise.resolve(auditFailure('route-disposed'));
+  return new Promise((resolve) => {
+    chrome.runtime.sendMessage(
+      { type: 'valmo-audit-fetch-metabase-card', token },
+      (response: unknown) => {
+        if (signal.aborted) {
+          resolve(auditFailure('route-disposed'));
+          return;
+        }
+        if (chrome.runtime.lastError || !isAuditOutcome(response)) {
+          resolve(auditFailure('network'));
+          return;
+        }
+        resolve(response);
+      },
+    );
+  });
+}
+
+function isAuditOutcome(value: unknown): value is AuditOutcome<readonly string[]> {
+  if (typeof value !== 'object' || value === null) return false;
+  return 'success' in value && typeof value.success === 'boolean';
+}
 
 function resolveConsoleLocationId(): number | undefined {
   const resources = performance.getEntriesByType('resource');
@@ -92,18 +122,22 @@ export default defineContentScript({
       origin: location.origin,
       fetch: window.fetch.bind(window),
       scheduler,
+      fetchMetabaseCard: fetchMetabaseCardViaBackground,
     });
     const auditController = createAuditController({
       api: auditApi,
       scheduler,
     });
+    const auditToast = createInventoryAuditToast(document, scheduler);
     const auditView = createInventoryAuditView(document, {
       controller: auditController,
       resolveLocationId: resolveConsoleLocationId,
       notify(reason) {
         if (reason === 'route-disposed') return;
         auditLogger.warn({ reason }, 'Inventory auto-audit stopped: %s', reason);
+        auditToast.notify(reason);
       },
+      clearError: auditToast.clear,
     });
     ctx.addEventListener(window, 'wxt:locationchange', auditView.refresh);
     ctx.onInvalidated(auditView.dispose);
